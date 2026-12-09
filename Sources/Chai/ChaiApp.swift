@@ -15,165 +15,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import ServiceManagement
 import SwiftUI
-import os
 
 @main
 struct ChaiApp: App {
-  @State private var appState = AppState()
-
-  private let didWakePublisher = NSWorkspace.shared.notificationCenter
-    .publisher(for: NSWorkspace.didWakeNotification)
+  // The menu bar item is managed by AppKit in AppDelegate: SwiftUI's MenuBarExtra opens its menu
+  // on every click, which doesn't allow left click to toggle and right click to show the menu.
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
   var body: some Scene {
-    MenuBarExtra {
-      MenuBarMenu(
-        appState: appState,
-        activate: activate,
-        deactivate: deactivate,
-        toggleDisableAfterSuspend: toggleDisableAfterSuspend,
-        toggleLaunchAtLogin: toggleLaunchAtLogin
-      )
-      .onReceive(didWakePublisher) { _ in
-        guard appState.isDisableAfterSuspendEnabled else { return }
-        os_log("System wakeup detected, disabling according to config")
-        deactivate()
-      }
-    } label: {
-      Image(appState.isActive ? "Mug" : "Mug-Empty")
-        .renderingMode(.template)
-    }
-  }
-
-  // MARK: - Actions
-
-  private func activate(spec: ActivationSpec) {
-    // If already active with the same spec, toggle off
-    if appState.isActive && appState.activeSpec == spec {
-      deactivate()
-      return
-    }
-
-    // Deactivate any existing assertion first
-    deactivate()
-
-    appState.powerAssertion = PowerAssertion(named: "Brewing Tea")
-
-    if spec.timeInterval > 0 {
-      os_log("Scheduling deactivation in %f seconds", spec.timeInterval)
-      appState.deactivationTask = Task { @MainActor in
-        try? await Task.sleep(for: .seconds(spec.timeInterval))
-        guard !Task.isCancelled else { return }
-        os_log("Timer fired, deactivating")
-        deactivate()
-      }
-    }
-
-    appState.activate(spec: spec)
-    os_log("Activated")
-  }
-
-  private func deactivate() {
-    appState.powerAssertion = nil
-    appState.deactivationTask?.cancel()
-    appState.deactivationTask = nil
-    appState.deactivate()
-    os_log("Deactivated")
-  }
-
-  private func toggleDisableAfterSuspend() {
-    appState.setDisableAfterSuspend(!appState.isDisableAfterSuspendEnabled)
-  }
-
-  private func toggleLaunchAtLogin() {
-    let newState = !appState.isLoginItemEnabled
-
-    do {
-      if newState {
-        try SMAppService.mainApp.register()
-      } else {
-        try SMAppService.mainApp.unregister()
-      }
-    } catch {
-      os_log("Failed to update login item: %{public}@", error.localizedDescription)
-      return
-    }
-
-    appState.setLoginItemEnabled(newState)
-    os_log("Launch at login: %{public}s", newState ? "enabled" : "disabled")
-  }
-}
-
-// MARK: - Menu View
-
-struct MenuBarMenu: View {
-  let appState: AppState
-  let activate: (ActivationSpec) -> Void
-  let deactivate: () -> Void
-  let toggleDisableAfterSuspend: () -> Void
-  let toggleLaunchAtLogin: () -> Void
-
-  var body: some View {
-    Text("Keep This Mac Awake")
-      .font(.headline)
-
-    Divider()
-
-    ForEach(ActivationSpecs.allCases, id: \.self) { specCase in
-      let spec = specCase.spec
-      Button {
-        activate(spec)
-      } label: {
-        HStack {
-          Text(spec.title)
-          if appState.activeSpec == spec {
-            Spacer()
-            Image(systemName: "checkmark")
-          }
-        }
-      }
-      .if(!spec.label.isEmpty) { view in
-        view.keyboardShortcut(KeyEquivalent(Character(spec.label)), modifiers: [])
-      }
-    }
-
-    Divider()
-
-    Menu("Preferences") {
-      Toggle(
-        "Disable After Suspend",
-        isOn: Binding(
-          get: { appState.isDisableAfterSuspendEnabled },
-          set: { _ in toggleDisableAfterSuspend() }
-        ))
-    }
-
-    Divider()
-
-    Toggle(
-      "Launch at Login",
-      isOn: Binding(
-        get: { appState.isLoginItemEnabled },
-        set: { _ in toggleLaunchAtLogin() }
-      ))
-
-    Button("Quit Chai") {
-      NSApplication.shared.terminate(nil)
-    }
-    .keyboardShortcut("q")
-  }
-}
-
-// MARK: - Conditional View Modifier
-
-extension View {
-  @ViewBuilder
-  func `if`<Content: View>(_ condition: Bool, transform: (Self) -> Content) -> some View {
-    if condition {
-      transform(self)
-    } else {
-      self
+    Settings {
+      EmptyView()
     }
   }
 }

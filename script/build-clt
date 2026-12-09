@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Build without Xcode (Command Line Tools only): no actool, so assets are copied as plain files.
+
+set -Eeuo pipefail
+IFS=$'\n\t'
+
+HERE="$(cd "$(dirname "$0")" && pwd)"
+TOP_LEVEL="$(cd "$HERE/../" && pwd)"
+
+cd "$TOP_LEVEL"
+
+BUILD_DIR=".build/release"
+APP_BUNDLE="${BUILD_DIR}/Chai.app"
+ASSETS="Sources/Chai/Assets.xcassets"
+
+swift build -c release
+
+rm -rf "$APP_BUNDLE"
+mkdir -p "${APP_BUNDLE}/Contents/MacOS" "${APP_BUNDLE}/Contents/Resources"
+cp Bundle/Info.plist "${APP_BUNDLE}/Contents/"
+cp "${BUILD_DIR}/Chai" "${APP_BUNDLE}/Contents/MacOS/"
+
+cp "${ASSETS}"/Mug.imageset/*.png "${ASSETS}"/Mug-Empty.imageset/*.png "${APP_BUNDLE}/Contents/Resources/"
+
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+mkdir -p "$ICONSET"
+for f in "${ASSETS}"/AppIcon.appiconset/*.png; do
+  cp "$f" "${ICONSET}/icon_$(basename "$f")"
+done
+iconutil -c icns -o "${APP_BUNDLE}/Contents/Resources/AppIcon.icns" "$ICONSET"
+
+codesign --sign - --entitlements Bundle/Chai.entitlements --force "$APP_BUNDLE"

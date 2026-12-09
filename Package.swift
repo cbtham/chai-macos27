@@ -11,8 +11,8 @@ let package = Package(
   targets: [
     .executableTarget(
       name: "Chai",
-      resources: [
-        .process("Assets.xcassets")
+      exclude: [
+        "Assets.xcassets"
       ],
       linkerSettings: [
         .linkedFramework("IOKit")
